@@ -1,0 +1,7 @@
+import { readdir, readFile, mkdir, rm, cp, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');const site=path.join(root,'site');const content=path.join(site,'content');
+async function walk(dir){const out=[];for(const x of await readdir(dir,{withFileTypes:true})){const p=path.join(dir,x.name);if(x.isDirectory())out.push(...await walk(p));else if(x.isFile()&&x.name.endsWith('.md'))out.push(p)}return out}
+await rm(content,{recursive:true,force:true});await mkdir(content,{recursive:true});await cp(path.join(root,'daily'),path.join(content,'daily'),{recursive:true});await cp(path.join(root,'prompts'),path.join(content,'prompts'),{recursive:true});
+const files=(await walk(path.join(root,'daily'))).sort().reverse();const entries=[];for(const f of files){const t=await readFile(f,'utf8');const date=path.basename(f).match(/\d{4}-\d{2}-\d{2}/)?.[0];if(!date)continue;const section=name=>t.match(new RegExp(`## ${name}\\s*\\n+([\\s\\S]*?)(?=\\n## |$)`))?.[1]||'';entries.push({date,title:t.match(/^#\s+(.+)$/m)?.[1]||date,summary:section('今日摘要').trim().replace(/\s+/g,' '),path:`content/daily/${date.slice(0,4)}/${date.slice(5,7)}/${date}.md`,word_count:(section('词汇与固定搭配').match(/^\s*[-*]\s+/gm)||[]).length,sentence_count:(section('长难句').match(/^\s*[-*]\s+/gm)||[]).length})}await writeFile(path.join(site,'data','daily-index.json'),JSON.stringify(entries,null,2)+'\n');console.log(`Prepared ${entries.length} daily logs`);
